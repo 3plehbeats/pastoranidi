@@ -6,6 +6,8 @@ import { BookOpen, Download, ExternalLink, ShoppingBag } from "lucide-react";
 import aboutBg from "@/assets/about-bg.jpg";
 import taking2027Pdf from "@/assets/taking-2027-today.pdf.asset.json";
 import { usePageContent } from "@/hooks/usePageContent";
+import { useQuery } from "@tanstack/react-query";
+import { BOOK_ASSET_ORIGIN, fetchPdf, savePdf } from "@/lib/pdfDownload";
 
 interface Book {
   id: string;
@@ -20,6 +22,13 @@ interface Book {
 const Bookstore = () => {
   const { get } = usePageContent("bookstore");
   const [books, setBooks] = useState<Book[]>([]);
+  const pdfUrl = new URL(taking2027Pdf.url, BOOK_ASSET_ORIGIN).href;
+  const pdf = useQuery({
+    queryKey: ["book-pdf", pdfUrl],
+    queryFn: () => fetchPdf(pdfUrl),
+    staleTime: Infinity,
+    retry: 1,
+  });
 
   useEffect(() => {
     supabase
@@ -129,14 +138,19 @@ const Bookstore = () => {
               <div className="p-6">
                 <h3 className="font-serif text-lg font-semibold text-foreground">Taking 2027 Today</h3>
                 <p className="text-muted-foreground text-sm mt-2">Read or save the complete book as a PDF.</p>
-                <a
-                  href={taking2027Pdf.url}
-                  download="taking-2027-today.pdf"
-                  className="mt-5 inline-flex items-center gap-2 rounded-md bg-secondary px-4 py-2 text-sm font-medium text-secondary-foreground hover:bg-secondary/90 transition-colors"
+                <button
+                  type="button"
+                  disabled={pdf.isPending}
+                  onClick={() => {
+                    if (pdf.data) void savePdf(pdf.data, "taking-2027-today.pdf");
+                    else void pdf.refetch();
+                  }}
+                  className="mt-5 inline-flex items-center gap-2 rounded-md bg-secondary px-4 py-2 text-sm font-medium text-secondary-foreground hover:bg-secondary/90 transition-colors disabled:opacity-60"
                 >
                   <Download className="h-4 w-4" />
-                  Download PDF
-                </a>
+                  {pdf.isPending ? "Preparing PDF…" : pdf.isError ? "Retry PDF" : "Download PDF"}
+                </button>
+                {pdf.isError && <p role="alert" className="mt-2 text-sm text-destructive">Unable to load the PDF. Please try again.</p>}
               </div>
             </div>
           </div>
